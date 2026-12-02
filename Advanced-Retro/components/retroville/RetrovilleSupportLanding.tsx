@@ -100,15 +100,15 @@ export default function RetrovilleSupportLanding({
                 controls
                 playsInline
                 preload="metadata"
-                poster="/videos/retroville/nox-casting-poster.jpg"
+                poster="/videos/retroville/nox-casting-poster.jpg?v=c5ddfe5b"
                 aria-label="Casting de NOX, personaje de RetroVille"
                 aria-describedby="casting-caption"
                 onPlaying={handleVideoPlaying}
               >
-                <source src="/videos/retroville/nox-casting.mp4" type="video/mp4" />
+                <source src="/videos/retroville/nox-casting.mp4?v=c5ddfe5b" type="video/mp4" />
                 <track
                   kind="captions"
-                  src="/videos/retroville/nox-casting.vtt"
+                  src="/videos/retroville/nox-casting.vtt?v=c5ddfe5b"
                   srcLang="es"
                   label="Español"
                   default
