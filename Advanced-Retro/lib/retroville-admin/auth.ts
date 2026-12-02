@@ -310,10 +310,17 @@ export async function signInRetrovilleAdmin(payload: {
   });
 
   const service = await ensureSupabaseService();
+  // A recovery may have changed credentials while the login request was creating its session.
+  // Do not issue a cookie for credentials that are no longer current.
+  const currentUser = await getAdminUserById(user.id);
+  if (!currentUser?.is_active || currentUser.password_hash !== user.password_hash) {
+    await revokeRetrovilleAdminSession(token);
+    throw new RetrovilleAdminHttpError(401, 'Las credenciales han cambiado. Vuelve a iniciar sesión.');
+  }
   await service
     .from('retroville_admin_users')
     .update({ last_login_at: nowIso(), updated_at: nowIso() })
-    .eq('id', user.id);
+    .eq('id', user.id).eq('is_active', true).eq('password_hash', user.password_hash);
 
   await recordRetrovilleAdminAccessLog({
     userId: user.id,

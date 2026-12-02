@@ -205,7 +205,8 @@ async function handleRetrovilleAdminAccess(request: NextRequest, response: NextR
 
   const adminHomePath = retrovillePublicPath(RETROVILLE_ADMIN_HOME_PATH);
   const adminLoginPath = retrovillePublicPath(RETROVILLE_ADMIN_LOGIN_PATH);
-  const isAuthEntryRoute = pathname === adminHomePath || pathname === adminLoginPath;
+  const recoveryPath = retrovillePublicPath('/retroville/admin/restablecer');
+  const isAuthEntryRoute = pathname === adminHomePath || pathname === adminLoginPath || pathname === recoveryPath;
   const sessionCookie = request.cookies.get(RETROVILLE_ADMIN_COOKIE_NAME)?.value;
 
   if (!sessionCookie && !isAuthEntryRoute) {
