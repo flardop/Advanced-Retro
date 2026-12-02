@@ -351,7 +351,14 @@ export default function RetrovilleStudioExperience(props: RetrovilleStudioExperi
               className={styles.introLogo}
               priority
             />
-            <p className={styles.introTagline}>Every forgotten game ends up somewhere.</p>
+            <p className={styles.introTagline}>Una ciudad de tecnología olvidada. NOX busca trabajo.</p>
+            <Link
+              href="/retroville/apoya"
+              className={styles.secondaryButton}
+              onClick={() => trackStudioAction('open_nox_casting', 'intro_gate')}
+            >
+              Ver el casting de NOX
+            </Link>
             <a
               href={kickstarterUrl}
               target="_blank"
@@ -461,11 +468,11 @@ export default function RetrovilleStudioExperience(props: RetrovilleStudioExperi
             <div className={styles.cinematicCopy}>
               <p className={styles.cinematicEyebrow}>Ciudad viva</p>
               <p className={`${displayFont.className} ${styles.cinematicTitle}`}>
-                La entrada al universo empieza aquí.
+                NOX busca trabajo. La ciudad no ayuda.
               </p>
               <p className={styles.cinematicBody}>
-                La ciudad aparece primero. Después llegan el reparto, la temporada, el material comercial y la comunidad
-                que quieres activar alrededor de la serie.
+                En RetroVille vive la tecnología que el mundo dejó atrás. Conoce a NOX en su casting y ayuda a
+                desarrollar el teaser narrativo de esta comedia de animación para adultos.
               </p>
               <div className={styles.cinematicActions}>
                 <a
@@ -477,9 +484,13 @@ export default function RetrovilleStudioExperience(props: RetrovilleStudioExperi
                 >
                   Apoya el teaser en Kickstarter
                 </a>
-                <a href="#community" className={styles.cinematicGhostButton}>
-                  Registrarme al primer reveal
-                </a>
+                <Link
+                  href="/retroville/apoya"
+                  className={styles.cinematicGhostButton}
+                  onClick={() => trackStudioAction('open_nox_casting', 'cinematic_hero')}
+                >
+                  Ver el casting de NOX
+                </Link>
                 <Link
                   href="/retroville/press"
                   className={styles.cinematicGhostButton}
@@ -507,32 +518,32 @@ export default function RetrovilleStudioExperience(props: RetrovilleStudioExperi
         <section id="universe" className={styles.presentationSection}>
           <div className={styles.presentationCopy}>
             <p className={`${styles.sectionEyebrow} ${styles.revealItem}`} data-reveal>
-              Pitch claro
+              Animación para adultos
             </p>
             <h1 className={`${displayFont.className} ${styles.presentationTitle}`}>
-              UNA IP CLARA EN
+              TE DIERON POR OBSOLETO.
               <br />
-              DIEZ SEGUNDOS
+              NOX SIGUE AQUÍ.
             </h1>
             <p className={`${styles.presentationBody} ${styles.revealItem}`} data-reveal style={createRevealDelay(2)}>
-              Retroville es una serie de animación original ambientada en una ciudad donde el hardware olvidado sigue
-              vivo. Humor negro, vida de barrio y un universo con protagonistas, distritos y temporada ya presentables
-              para pitch.
+              NOX busca trabajo en una ciudad donde vive la tecnología que otros descartaron. RetroVille es una
+              comedia de animación para adultos con humor negro y vida de barrio. Estamos desarrollando su teaser
+              narrativo.
             </p>
 
             <div className={`${styles.presentationPills} ${styles.revealItem}`} data-reveal style={createRevealDelay(3)}>
               <span>Humor negro</span>
               <span>Vida de barrio</span>
-              <span>Pitch-ready IP</span>
+              <span>Tecnología olvidada</span>
             </div>
 
             <div className={`${styles.presentationActions} ${styles.revealItem}`} data-reveal style={createRevealDelay(4)}>
               <Link
-                href="/retroville/personajes"
+                href="/retroville/apoya"
                 className={styles.primaryButton}
-                onClick={() => trackStudioAction('open_cast', 'presentation')}
+                onClick={() => trackStudioAction('open_nox_casting', 'presentation')}
               >
-                Ver personajes
+                Ver el casting de NOX
               </Link>
               <Link
                 href="/retroville/episodios"
@@ -563,8 +574,8 @@ export default function RetrovilleStudioExperience(props: RetrovilleStudioExperi
               </h2>
             </div>
             <p className={`${styles.sectionLead} ${styles.revealItem}`} data-reveal style={createRevealDelay(1)}>
-              El home deja solo el núcleo del proyecto: tres renders claros, tres roles distintos y cero material de
-              proceso compitiendo con la venta de la serie.
+              Tres formas de sobrevivir en una ciudad donde todo parece tener una segunda vida. Conoce a los vecinos
+              que dan forma al humor y a los conflictos de RetroVille.
             </p>
           </div>
 

@@ -12,6 +12,7 @@ export const RETROVILLE_ADMIN_NAV_ITEMS = [
   { href: RETROVILLE_ADMIN_DASHBOARD_PATH, label: 'Dashboard general' },
   { href: '/retroville/admin/usuarios', label: 'Usuarios y newsletter' },
   { href: '/retroville/admin/analiticas', label: 'Analíticas de páginas' },
+  { href: '/retroville/admin/conversion', label: 'Conversión del casting' },
   { href: '/retroville/admin/tiempo-real', label: 'Seguimiento en tiempo real' },
   { href: '/retroville/admin/seo', label: 'SEO y rastreo' },
   { href: '/retroville/admin/errores', label: 'Registro de errores' },
