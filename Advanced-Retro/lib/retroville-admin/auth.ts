@@ -349,7 +349,7 @@ export async function changeRetrovilleAdminPassword(payload: {
   email: string;
 }) {
   const user = await getAdminUserById(payload.userId);
-  if (!user) {
+  if (!user || !user.is_active) {
     throw new RetrovilleAdminHttpError(404, 'Usuario admin no encontrado');
   }
 
@@ -365,10 +365,14 @@ export async function changeRetrovilleAdminPassword(payload: {
 
   const nextHash = await bcrypt.hash(nextPassword, 12);
   const service = await ensureSupabaseService();
-  await service
+  const { data: changedUsers, error: changeError } = await service
     .from('retroville_admin_users')
     .update({ password_hash: nextHash, updated_at: nowIso() })
-    .eq('id', user.id);
+    .eq('id', user.id).eq('password_hash', user.password_hash).eq('is_active', true).select('id');
+  if (changeError) throw new RetrovilleAdminHttpError(503, 'No se pudo cambiar la contraseña.');
+  if (changedUsers?.length !== 1) {
+    throw new RetrovilleAdminHttpError(409, 'Las credenciales han cambiado. Vuelve a iniciar sesión.');
+  }
 
   await service
     .from('retroville_admin_sessions')
