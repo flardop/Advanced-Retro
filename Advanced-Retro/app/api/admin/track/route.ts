@@ -44,8 +44,12 @@ export async function POST(request: NextRequest) {
     const payload = (await request.json()) as Record<string, unknown>;
     const mode = readPayloadString(payload, 'mode') || 'start';
     const url = readPayloadString(payload, 'url') || '/';
-    if (url.startsWith('/admin')) {
+    const trackedUrl = new URL(url, request.url);
+    if (trackedUrl.pathname.startsWith('/admin') || trackedUrl.pathname.startsWith('/retroville/admin')) {
       return adminJson({ tracked: false, reason: 'admin-route' });
+    }
+    if (trackedUrl.searchParams.getAll('rv_test').includes('1')) {
+      return adminJson({ tracked: false, reason: 'test-visit' });
     }
 
     const supabase = getSupabaseServerClient();
@@ -64,10 +68,11 @@ export async function POST(request: NextRequest) {
     const viewId = readPayloadString(payload, 'viewId', 'view_id') || null;
 
     if (mode === 'complete' && viewId) {
-      await supabaseService
+      const { error } = await supabaseService
         .from('page_views')
         .update({ duration_seconds: durationSeconds })
         .eq('id', viewId);
+      if (error) throw new Error('No se pudo actualizar la visita.');
     } else {
       const pageView = {
         url,
@@ -84,11 +89,12 @@ export async function POST(request: NextRequest) {
         duration_seconds: durationSeconds,
       };
 
-      const { data: inserted } = await supabaseService
+      const { data: inserted, error } = await supabaseService
         .from('page_views')
         .insert(pageView)
         .select('id')
         .single();
+      if (error || !inserted?.id) throw new Error('No se pudo registrar la visita.');
 
       if (sessionId) {
         await supabaseService.from('user_sessions').upsert(

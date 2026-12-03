@@ -42,7 +42,7 @@ export function detectOs(userAgent: string) {
 }
 
 function isTrackedPath(pathname: string) {
-  return !pathname.startsWith('/admin') && pathname !== '/creador-de-tiendas';
+  return !pathname.startsWith('/admin') && !pathname.startsWith('/retroville/admin') && pathname !== '/creador-de-tiendas';
 }
 
 export function getTrackerClientContext() {
@@ -70,7 +70,7 @@ export function getTrackerClientContext() {
   };
 }
 
-export function useAdvancedAdminTracker() {
+export function useAdvancedAdminTracker(site?: 'retroville') {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const viewIdRef = useRef<string | null>(null);
@@ -81,7 +81,9 @@ export function useAdvancedAdminTracker() {
   useEffect(() => {
     if (!pathname || !isTrackedPath(pathname)) return;
     const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-    const fullPath = `${pathname}${searchParams?.toString() ? `?${searchParams.toString()}` : ''}`;
+    const relativePath = `${pathname}${searchParams?.toString() ? `?${searchParams.toString()}` : ''}`;
+    // Both sites can share analytics tables. Preserve the origin for the standalone series.
+    const fullPath = site === 'retroville' ? new URL(relativePath, window.location.origin).toString() : relativePath;
     let disposed = false;
 
     const startView = async () => {
@@ -184,5 +186,5 @@ export function useAdvancedAdminTracker() {
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
     };
-  }, [pathname, searchParams, sessionId]);
+  }, [pathname, searchParams, sessionId, site]);
 }

@@ -339,7 +339,7 @@ export default function RetrovilleShellClient({ children }: { children: React.Re
   return (
     <div className={styles.shell}>
       <Suspense fallback={null}>
-        <TrackerBootstrap />
+        <TrackerBootstrap site="retroville" />
       </Suspense>
 
       {analyticsEnabled && plausibleDomain ? (

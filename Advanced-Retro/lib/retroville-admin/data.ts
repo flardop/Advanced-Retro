@@ -1,4 +1,4 @@
-import { endOfDay, format, isWithinInterval, parseISO, startOfDay, subDays, subHours } from 'date-fns';
+import { endOfDay, isWithinInterval, parseISO, startOfDay, subDays, subHours } from 'date-fns';
 import { getAdminSettingsMap } from '@/lib/admin/settings';
 import { supabaseService } from '@/lib/supabase/service';
 import {
@@ -54,9 +54,44 @@ function normalizePath(value: string | null | undefined) {
   }
 }
 
+function isAnalyticsTestUrl(value: string | null | undefined) {
+  const raw = String(value || '').trim();
+  if (!raw) return false;
+  try {
+    return new URL(raw, 'https://retroville.es').searchParams.getAll('rv_test').includes('1');
+  } catch {
+    return false;
+  }
+}
+
+function isAnalyticsTestEvent(event: AnalyticsEventRecord) {
+  const flag = event.meta?.rv_test;
+  return isAnalyticsTestUrl(event.path || readMetaString(event.meta, 'path')) || flag === true || flag === '1';
+}
+
 function isRetrovillePath(value: string | null | undefined) {
-  const path = normalizePath(value);
-  return path === '/retroville' || path.startsWith('/retroville/');
+  const raw = String(value || '').trim();
+  if (!raw) return false;
+
+  try {
+    const url = /^https?:\/\//i.test(raw) ? new URL(raw) : null;
+    if (isAnalyticsTestUrl(raw)) return false;
+    const path = normalizePath(raw);
+    if (path === '/admin' || path.startsWith('/admin') || path === '/retroville/admin' || path.startsWith('/retroville/admin/')) return false;
+    if (path === '/retroville' || path.startsWith('/retroville/')) return true;
+
+    // The standalone public site records absolute URLs in the shared analytics table.
+    // Restrict root paths to its known host so the shop's own `/` is not counted here.
+    const host = url?.hostname.toLowerCase();
+    return Boolean(
+      host &&
+        ['retroville.es', 'www.retroville.es'].includes(host) &&
+        !path.startsWith('/admin') &&
+        !path.startsWith('/retroville/admin')
+    );
+  } catch {
+    return false;
+  }
 }
 
 function readMetaString(meta: Record<string, unknown> | null | undefined, key: string) {
@@ -281,18 +316,118 @@ function isRetrovilleError(row: ErrorLogRecord) {
 }
 
 async function selectRows<T = any>(table: string, query = '*', limit = 5000) {
-  if (!supabaseService) return [] as T[];
-  const { data } = await supabaseService.from(table).select(query).limit(limit);
+  if (!supabaseService) throw new Error('Analíticas no disponibles: falta la conexión de base de datos.');
+  const { data, error } = await supabaseService.from(table).select(query).limit(limit);
+  if (error) throw new Error(`No se pudieron leer las analíticas (${table}): ${error.message}`);
   return (data || []) as T[];
+}
+
+async function selectAllRowsStrict<T = any>(table: string, orderColumn: string, pageSize = 1000) {
+  if (!supabaseService) throw new Error('Analíticas no disponibles: falta la conexión de base de datos.');
+
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabaseService
+      .from(table)
+      .select('*')
+      .order(orderColumn, { ascending: true })
+      .order('id', { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new Error(`No se pudieron leer las analíticas (${table}): ${error.message}`);
+
+    const page = (data || []) as T[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
+async function selectRowsInRangeStrict<T = any>(table: string, dateColumn: string, from: Date, to: Date, pageSize = 1000) {
+  if (!supabaseService) throw new Error('Analíticas no disponibles: falta la conexión de base de datos.');
+
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabaseService
+      .from(table)
+      .select('*')
+      .gte(dateColumn, from.toISOString())
+      .lte(dateColumn, to.toISOString())
+      .order(dateColumn, { ascending: true })
+      .order('id', { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new Error(`No se pudieron leer las analíticas (${table}): ${error.message}`);
+
+    const page = (data || []) as T[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
+function madridLocalDate(date: Date) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((entry) => entry.type === type)?.value || '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+function shiftCalendarDate(value: string, days: number) {
+  const [year, month, day] = value.split('-').map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}-${String(shifted.getUTCDate()).padStart(2, '0')}`;
+}
+
+function calendarDateOrdinal(value: string) {
+  const [year, month, day] = value.split('-').map(Number);
+  return Date.UTC(year, month - 1, day);
+}
+
+function isValidCalendarDate(value: string | undefined) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const candidate = new Date(Date.UTC(year, month - 1, day));
+  return candidate.getUTCFullYear() === year && candidate.getUTCMonth() === month - 1 && candidate.getUTCDate() === day;
+}
+
+function formatMadridShortDate(value: string) {
+  return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: 'short' }).format(
+    new Date(`${value}T12:00:00Z`)
+  );
+}
+
+function madridDateTimeBoundary(value: string, hour: number, minute = 0, second = 0, millisecond = 0) {
+  const [year, month, day] = value.split('-').map(Number);
+  const target = { year, month, day, hour, minute, second };
+  let timestamp = Date.UTC(target.year, target.month - 1, target.day, target.hour, target.minute, target.second, millisecond);
+
+  // Resolve Europe/Madrid's offset for this date (including DST) without relying on the server timezone.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Madrid',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    }).formatToParts(new Date(timestamp));
+    const part = (type: string) => Number(parts.find((entry) => entry.type === type)?.value || 0);
+    const represented = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second'), millisecond);
+    const requested = Date.UTC(target.year, target.month - 1, target.day, target.hour, target.minute, target.second, millisecond);
+    timestamp += requested - represented;
+  }
+  return new Date(timestamp);
+}
+
+function madridDateBoundary(value: string, endOfDate = false) {
+  return madridDateTimeBoundary(value, endOfDate ? 23 : 0, endOfDate ? 59 : 0, endOfDate ? 59 : 0, endOfDate ? 999 : 0);
 }
 
 async function getBaseRetrovilleRows() {
   const [pageViews, waitlist, events, errorLogs, sessions] = await Promise.all([
-    selectRows<PageViewRecord>('page_views', '*', 10000),
-    selectRows<RetrovilleWaitlistAdminRow>('retroville_waitlist', '*', 5000),
-    selectRows<AnalyticsEventRecord>('analytics_events', '*', 10000),
-    selectRows<ErrorLogRecord>('error_logs', '*', 5000),
-    selectRows<UserSessionRecord>('user_sessions', '*', 5000),
+    selectAllRowsStrict<PageViewRecord>('page_views', 'timestamp'),
+    selectAllRowsStrict<RetrovilleWaitlistAdminRow>('retroville_waitlist', 'created_at'),
+    selectAllRowsStrict<AnalyticsEventRecord>('analytics_events', 'created_at'),
+    selectAllRowsStrict<ErrorLogRecord>('error_logs', 'created_at'),
+    selectAllRowsStrict<UserSessionRecord>('user_sessions', 'last_heartbeat'),
   ]);
 
   return {
@@ -342,14 +477,18 @@ function buildSessionPageMap(rows: PageViewRecord[]) {
 
 export async function getRetrovilleAdminDashboardData() {
   const { pageViews, waitlist, events, errorLogs, sessions } = await getBaseRetrovilleRows();
-  const todayStart = startOfDay(now());
-  const yesterdayStart = startOfDay(subDays(now(), 1));
-  const yesterdayEnd = endOfDay(subDays(now(), 1));
+  const todayMadrid = madridLocalDate(now());
+  const todayStart = madridDateBoundary(todayMadrid);
+  const yesterdayStart = madridDateBoundary(shiftCalendarDate(todayMadrid, -1));
+  const yesterdayEnd = new Date(todayStart.getTime() - 1);
   const last24h = subHours(now(), 24);
   const last2h = subHours(now(), 2);
 
   const retroPageViews = pageViews.filter((row) => isRetrovillePath(row.url));
-  const retroEvents = events.filter((row) => isRetrovillePath(row.path || readMetaString(row.meta, 'path')) || String(row.event_name).startsWith('retroville_'));
+  const retroEvents = events.filter((row) => {
+    const eventPath = row.path || readMetaString(row.meta, 'path');
+    return !isAnalyticsTestEvent(row) && (isRetrovillePath(eventPath) || String(row.event_name).startsWith('retroville_'));
+  });
   const retroErrors = errorLogs.filter(isRetrovilleError);
   const activeSessions = sessions.filter((row) => {
     const heartbeat = safeDate(row.last_heartbeat);
@@ -369,7 +508,7 @@ export async function getRetrovilleAdminDashboardData() {
     return date ? date >= todayStart && row.signup_intent !== 'event' : false;
   });
   const pageGroups = groupCounts(todayViews.map((row) => normalizePath(row.url)));
-  const topPage = pageGroups[0]?.label || '/retroville';
+  const topPage = pageGroups[0]?.label || '/';
 
   const sessionDurations = new Map<string, number>();
   for (const row of todayViews) {
@@ -395,10 +534,8 @@ export async function getRetrovilleAdminDashboardData() {
     criticalBurst > 10 ? 'error' : errorsLast24h.some((row) => (row.status || 'new') !== 'resolved') ? 'degradado' : 'online';
 
   const hourlyViews = Array.from({ length: 24 }, (_, index) => {
-    const hourStart = new Date(todayStart);
-    hourStart.setHours(index, 0, 0, 0);
-    const hourEnd = new Date(todayStart);
-    hourEnd.setHours(index, 59, 59, 999);
+    const hourStart = madridDateTimeBoundary(todayMadrid, index);
+    const hourEnd = madridDateTimeBoundary(todayMadrid, index, 59, 59, 999);
 
     const value = todayViews.filter((row) => {
       const date = safeDate(row.timestamp);
@@ -406,7 +543,7 @@ export async function getRetrovilleAdminDashboardData() {
     }).length;
 
     return {
-      label: format(hourStart, 'HH:00'),
+      label: `${String(index).padStart(2, '0')}:00`,
       value,
     };
   });
@@ -634,25 +771,24 @@ export async function getRetrovilleAdminPageAnalyticsData(input: {
   from?: string;
   to?: string;
 }) {
-  const { pageViews, events } = await getBaseRetrovilleRows();
   const preset = input.preset || '30d';
-  const from =
-    safeDate(input.from) ||
-    (preset === 'today'
-      ? startOfDay(now())
-      : preset === '7d'
-        ? startOfDay(subDays(now(), 6))
-        : startOfDay(subDays(now(), 29)));
-  const to = safeDate(input.to) || endOfDay(now());
+  const todayMadrid = madridLocalDate(now());
+  const defaultFrom = preset === 'today' ? todayMadrid : shiftCalendarDate(todayMadrid, preset === '7d' ? -6 : -29);
+  const fromValue = isValidCalendarDate(input.from) ? input.from! : defaultFrom;
+  const toValue = isValidCalendarDate(input.to) ? input.to! : todayMadrid;
+  const from = madridDateBoundary(fromValue);
+  const to = madridDateBoundary(toValue, true);
 
-  const retroRows = pageViews.filter((row) => isRetrovillePath(row.url)).filter((row) => {
-    const date = safeDate(row.timestamp);
-    return date ? isWithinInterval(date, { start: from, end: to }) : false;
-  });
+  const [pageViews, events] = await Promise.all([
+    selectRowsInRangeStrict<PageViewRecord>('page_views', 'timestamp', from, to),
+    selectRowsInRangeStrict<AnalyticsEventRecord>('analytics_events', 'created_at', from, to),
+  ]);
+
+  const retroRows = pageViews.filter((row) => isRetrovillePath(row.url) && !isAnalyticsTestUrl(row.url));
   const retroEvents = events.filter((row) => {
-    if (!(String(row.event_name).startsWith('retroville_') || isRetrovillePath(row.path))) return false;
-    const date = safeDate(row.created_at);
-    return date ? isWithinInterval(date, { start: from, end: to }) : false;
+    if (isAnalyticsTestEvent(row)) return false;
+    const eventPath = row.path || readMetaString(row.meta, 'path');
+    return String(row.event_name).startsWith('retroville_') || isRetrovillePath(eventPath);
   });
 
   const scrollDepthMap = buildScrollDepthMap(retroEvents);
@@ -679,16 +815,19 @@ export async function getRetrovilleAdminPageAnalyticsData(input: {
       topCountries: groupCounts(pageRows.map((row) => row.country || 'Desconocido')).slice(0, 3),
       topDevices: groupCounts(pageRows.map((row) => row.device_type || 'Desconocido')).slice(0, 3),
       topSources: groupCounts(pageRows.map((row) => classifyTrafficSource(row.referrer))).slice(0, 3),
-      trend: Array.from({ length: Math.max(1, Math.ceil((to.getTime() - from.getTime()) / 86_400_000) + 1) }, (_, index) => {
-        const date = new Date(from);
-        date.setDate(from.getDate() + index);
-        const label = format(date, 'dd MMM');
-        const value = pageRows.filter((row) => {
-          const timestamp = safeDate(row.timestamp);
-          return timestamp ? format(timestamp, 'dd MMM') === label : false;
-        }).length;
-        return { label, value };
-      }),
+      trend: Array.from(
+        {
+          length: Math.max(1, Math.floor((calendarDateOrdinal(toValue) - calendarDateOrdinal(fromValue)) / 86_400_000) + 1),
+        },
+        (_, index) => {
+          const dateValue = shiftCalendarDate(fromValue, index);
+          const value = pageRows.filter((row) => {
+            const timestamp = safeDate(row.timestamp);
+            return timestamp ? madridLocalDate(timestamp) === dateValue : false;
+          }).length;
+          return { label: formatMadridShortDate(dateValue), value };
+        }
+      ),
     };
   });
 
@@ -697,6 +836,7 @@ export async function getRetrovilleAdminPageAnalyticsData(input: {
       from: from.toISOString(),
       to: to.toISOString(),
       preset,
+      timezone: 'Europe/Madrid',
     },
     pages: rowsByPath,
   };

@@ -373,7 +373,7 @@ export type RetrovilleAnalyticsSnapshot = {
     created_at: string;
     source: string | null;
     role_label: string | null;
-    signup_intent: 'newsletter' | 'event' | null;
+    signup_intent: 'newsletter' | 'event' | 'access' | null;
     event_title: string | null;
   }>;
   recentPrivateDocumentInteractions: Array<{

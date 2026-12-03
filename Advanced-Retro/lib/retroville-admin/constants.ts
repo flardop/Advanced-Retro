@@ -31,6 +31,8 @@ export const RETROVILLE_PUBLIC_SETTING_KEYS = {
 } as const;
 
 export const RETROVILLE_TRACKED_PAGES = [
+  '/',
+  '/apoya',
   '/retroville',
   '/retroville/personajes',
   '/retroville/sketches',
@@ -42,5 +44,4 @@ export const RETROVILLE_TRACKED_PAGES = [
   '/retroville/distritos',
   '/retroville/comunidad',
   '/retroville/legal',
-  '/retroville/admin',
 ] as const;
