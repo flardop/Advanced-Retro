@@ -37,9 +37,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .filter((entry) => isRetrovillePageInSitemap(entry.path))
       .map((entry) => ({
         url: `${siteUrl}${retrovillePublicPath(entry.path)}`,
-        lastModified: entry.lastModified ? new Date(entry.lastModified) : now,
-        changeFrequency: entry.path === '/retroville' ? 'daily' : 'weekly',
-        priority: entry.path === '/retroville' ? 1 : entry.path === '/retroville/sketches' ? 0.9 : 0.86,
       }));
   }
 

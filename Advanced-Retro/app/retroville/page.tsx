@@ -14,9 +14,9 @@ import {
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = buildPageMetadata({
-  title: 'Retroville | Serie animada original y material de pitch',
+  title: 'Serie de animación para adultos',
   description:
-    'Retroville es una serie animada original con cast, worldbuilding, T1, press kit y biblia privada para buyers, partners y medios.',
+    'RetroVille es una comedia de animación para adultos. NOX, un mando obsoleto, busca trabajo en una ciudad de tecnología olvidada. Descubre el teaser en desarrollo.',
   path: '/retroville',
   category: 'entertainment',
   inheritBaseKeywords: false,
