@@ -111,6 +111,7 @@ export default async function RetrovillePage() {
         audienceSummary={audienceSummary}
         initialMobileExperience={initialMobileExperience}
       />
+      <footer style={{ padding: "1.25rem", textAlign: "center", background: "#15131a", color: "#ffe1b5" }}><a href="https://retroville.es/portafolio">Portafolio de Joel Rivera · Creador de RetroVille</a></footer>
     </>
   );
 }
